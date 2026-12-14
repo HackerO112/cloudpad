@@ -38,6 +38,8 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
 
     val hidStatus: StateFlow<HidStatus> = hidManager.status
     val bondedHosts: StateFlow<List<BondedHost>> = hidManager.bondedHosts
+    val discoveredHosts: StateFlow<List<BondedHost>> = hidManager.discoveredHosts
+    val isScanningHosts: StateFlow<Boolean> = hidManager.isScanning
 
     val settings: StateFlow<ControllerSettings> = preferences.settings.stateIn(
         scope = viewModelScope,
@@ -99,6 +101,8 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
 
     fun hasRequiredBluetoothPermissions(): Boolean = hidManager.hasRequiredPermissions()
 
+    fun hasScanPermission(): Boolean = hidManager.hasScanPermission()
+
     fun refreshBluetoothState() {
         hidManager.refreshEnvironment()
     }
@@ -107,8 +111,22 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         hidManager.retryRegistration()
     }
 
+    fun startHostScan(): Boolean = hidManager.startHostScan()
+
+    fun stopHostScan() {
+        hidManager.stopHostScan()
+    }
+
+    fun pairAndConnectHost(host: BondedHost) {
+        hidManager.pairAndConnectHost(host.address)
+    }
+
     fun connectToHost(host: BondedHost) {
         hidManager.connectToHost(host.address)
+    }
+
+    fun cancelConnecting() {
+        hidManager.cancelConnecting()
     }
 
     fun disconnectHost() {

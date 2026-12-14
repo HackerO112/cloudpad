@@ -51,6 +51,8 @@ fun ErrorRecoveryCard(
     explanation: String,
     ctaLabel: String,
     onRetry: () -> Unit,
+    secondaryCtaLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -97,6 +99,22 @@ fun ErrorRecoveryCard(
             )
         ) {
             Text(text = ctaLabel, style = CloudPadTokens.TypeLabel.copy(color = CloudPadTokens.TextPrimary))
+        }
+        if (secondaryCtaLabel != null && onSecondaryAction != null) {
+            OutlinedButton(
+                onClick = onSecondaryAction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = CloudPadTokens.MinTapTarget),
+                shape = RoundedCornerShape(CloudPadTokens.RadiusDefault),
+                border = BorderStroke(1.dp, CloudPadTokens.ErrorBorder),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = CloudPadTokens.TextPrimary)
+            ) {
+                Text(
+                    text = secondaryCtaLabel,
+                    style = CloudPadTokens.TypeLabel.copy(color = CloudPadTokens.TextPrimary)
+                )
+            }
         }
     }
 }
@@ -289,15 +307,19 @@ fun SetupGuideAccordion(
                 verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space8)
             ) {
                 Text(
-                    text = "1. Tap Make Discoverable so your PC, Smart TV, or second phone sees CloudPad as a Bluetooth gamepad.",
+                    text = "1. Tap Scan Nearby below to pair directly with your PC, Smart TV, or second phone—or tap Make Phone Discoverable to pair from the host's Bluetooth menu.",
                     style = CloudPadTokens.TypeBody
                 )
                 Text(
-                    text = "2. Pair this phone from the target device's Bluetooth menu. Once paired, tap Connect below (or click Connect from your PC/TV Bluetooth settings).",
+                    text = "2. Always connect from CloudPad (tapping your PC inside Android's system Bluetooth list tries Phone Audio instead of Gamepad HID and shows Cannot connect).",
                     style = CloudPadTokens.TypeBody
                 )
                 Text(
-                    text = "3. Launch Xbox Cloud Gaming, GeForce NOW, Boosteroid, Luna, or Steam Link on the host and open Fullscreen Controller.",
+                    text = "3. If a host rejects connection after clicking Forget, remove the stale entry on BOTH this phone and the host PC/TV, then pair fresh.",
+                    style = CloudPadTokens.TypeBody
+                )
+                Text(
+                    text = "4. Launch Xbox Cloud Gaming, GeForce NOW, Boosteroid, Luna, or Steam Link on the host and open Fullscreen Controller.",
                     style = CloudPadTokens.TypeBody
                 )
                 Spacer(modifier = Modifier.height(CloudPadTokens.Space4))

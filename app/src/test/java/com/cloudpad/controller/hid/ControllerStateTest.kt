@@ -1,10 +1,14 @@
 package com.cloudpad.controller.hid
 
+import com.cloudpad.controller.model.BondedHost
 import com.cloudpad.controller.model.ControllerSettings
 import com.cloudpad.controller.model.ControllerSkin
 import com.cloudpad.controller.model.DpadDirection
+import com.cloudpad.controller.model.ErrorRecoveryAction
 import com.cloudpad.controller.model.GamepadButton
 import com.cloudpad.controller.model.GamepadInputState
+import com.cloudpad.controller.model.HidStatus
+import com.cloudpad.controller.model.HostDeviceKind
 import com.cloudpad.controller.model.MappingPreset
 import com.cloudpad.controller.model.TargetPlatform
 import org.junit.Assert.assertEquals
@@ -76,5 +80,24 @@ class ControllerStateTest {
         assertEquals(MappingPreset.UNIVERSAL, TargetPlatform.LINUX_STEAM.recommendedPreset)
         assertEquals(MappingPreset.UNIVERSAL, TargetPlatform.ANDROID_TV.recommendedPreset)
         assertEquals(MappingPreset.STANDARD_CLOUD_PC, TargetPlatform.APPLE_MAC.recommendedPreset)
+    }
+
+    @Test
+    fun errorRecoverySupportsSecondaryActionAndHostBondFlag() {
+        val unbonded = BondedHost(
+            address = "AA:BB:CC:DD:EE:FF",
+            name = "Gaming PC",
+            kind = HostDeviceKind.COMPUTER,
+            isConnected = false,
+            isBonded = false
+        )
+        assertFalse(unbonded.isBonded)
+        val err = HidStatus.Error(
+            title = "Connection Rejected",
+            message = "Forget on both devices",
+            recoveryAction = ErrorRecoveryAction.MAKE_DISCOVERABLE,
+            secondaryAction = ErrorRecoveryAction.OPEN_BLUETOOTH_SETTINGS
+        )
+        assertEquals(ErrorRecoveryAction.OPEN_BLUETOOTH_SETTINGS, err.secondaryAction)
     }
 }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val hidStatus by viewModel.hidStatus.collectAsStateWithLifecycle()
             val bondedHosts by viewModel.bondedHosts.collectAsStateWithLifecycle()
+            val discoveredHosts by viewModel.discoveredHosts.collectAsStateWithLifecycle()
+            val isScanningHosts by viewModel.isScanningHosts.collectAsStateWithLifecycle()
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val inputState by viewModel.inputState.collectAsStateWithLifecycle()
             val lastPacketHex by viewModel.lastPacketHex.collectAsStateWithLifecycle()
@@ -208,6 +211,8 @@ class MainActivity : ComponentActivity() {
                     HubScreen(
                         hidStatus = hidStatus,
                         bondedHosts = bondedHosts,
+                        discoveredHosts = discoveredHosts,
+                        isScanningHosts = isScanningHosts,
                         settings = settings,
                         inputState = inputState,
                         snackbarHostState = snackbarHostState,
@@ -215,8 +220,21 @@ class MainActivity : ComponentActivity() {
                         onEnableBluetooth = ::requestBtEnable,
                         onMakeDiscoverable = ::requestDiscoverable,
                         onRetryRegistration = viewModel::retryHidRegistration,
+                        onStartHostScan = {
+                            if (!viewModel.hasRequiredBluetoothPermissions() || !viewModel.hasScanPermission()) {
+                                requestBtPermissions()
+                            } else {
+                                viewModel.startHostScan()
+                            }
+                        },
+                        onStopHostScan = viewModel::stopHostScan,
+                        onPairHost = viewModel::pairAndConnectHost,
                         onConnectHost = viewModel::connectToHost,
+                        onCancelConnecting = viewModel::cancelConnecting,
                         onRequestDisconnectConfirm = { showDisconnectDialog = true },
+                        onOpenBluetoothSettings = {
+                            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                        },
                         onHideHost = { host ->
                             viewModel.hideHost(host.address)
                             scope.launch {
@@ -368,6 +386,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        viewModel.stopHostScan()
         viewModel.releaseAllInputs()
         super.onPause()
     }

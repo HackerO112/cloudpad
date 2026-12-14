@@ -82,6 +82,8 @@ import com.cloudpad.controller.ui.theme.WindowBreakpoint
 fun HubScreen(
     hidStatus: HidStatus,
     bondedHosts: List<BondedHost>,
+    discoveredHosts: List<BondedHost>,
+    isScanningHosts: Boolean,
     settings: ControllerSettings,
     inputState: GamepadInputState,
     snackbarHostState: SnackbarHostState,
@@ -89,8 +91,13 @@ fun HubScreen(
     onEnableBluetooth: () -> Unit,
     onMakeDiscoverable: () -> Unit,
     onRetryRegistration: () -> Unit,
+    onStartHostScan: () -> Unit,
+    onStopHostScan: () -> Unit,
+    onPairHost: (BondedHost) -> Unit,
     onConnectHost: (BondedHost) -> Unit,
+    onCancelConnecting: () -> Unit,
     onRequestDisconnectConfirm: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
     onHideHost: (BondedHost) -> Unit,
     onSelectSkin: (ControllerSkin) -> Unit,
     onSelectLayoutPreset: (LayoutPreset) -> Unit,
@@ -182,6 +189,8 @@ fun HubScreen(
                             onEnableBluetooth = onEnableBluetooth,
                             onMakeDiscoverable = onMakeDiscoverable,
                             onRetryRegistration = onRetryRegistration,
+                            onCancelConnecting = onCancelConnecting,
+                            onOpenBluetoothSettings = onOpenBluetoothSettings,
                             onRequestDisconnectConfirm = onRequestDisconnectConfirm
                         )
                         TargetPlatformCard(
@@ -192,7 +201,12 @@ fun HubScreen(
                         HostsListSection(
                             hidStatus = hidStatus,
                             bondedHosts = bondedHosts,
+                            discoveredHosts = discoveredHosts,
+                            isScanningHosts = isScanningHosts,
                             accent = accent,
+                            onStartHostScan = onStartHostScan,
+                            onStopHostScan = onStopHostScan,
+                            onPairHost = onPairHost,
                             onConnectHost = onConnectHost,
                             onRequestDisconnectConfirm = onRequestDisconnectConfirm,
                             onMakeDiscoverable = onMakeDiscoverable,
@@ -241,6 +255,8 @@ fun HubScreen(
                         onEnableBluetooth = onEnableBluetooth,
                         onMakeDiscoverable = onMakeDiscoverable,
                         onRetryRegistration = onRetryRegistration,
+                        onCancelConnecting = onCancelConnecting,
+                        onOpenBluetoothSettings = onOpenBluetoothSettings,
                         onRequestDisconnectConfirm = onRequestDisconnectConfirm
                     )
 
@@ -270,7 +286,12 @@ fun HubScreen(
                     HostsListSection(
                         hidStatus = hidStatus,
                         bondedHosts = bondedHosts,
+                        discoveredHosts = discoveredHosts,
+                        isScanningHosts = isScanningHosts,
                         accent = accent,
+                        onStartHostScan = onStartHostScan,
+                        onStopHostScan = onStopHostScan,
+                        onPairHost = onPairHost,
                         onConnectHost = onConnectHost,
                         onRequestDisconnectConfirm = onRequestDisconnectConfirm,
                         onMakeDiscoverable = onMakeDiscoverable,
@@ -332,8 +353,26 @@ private fun StatusAndActionsSection(
     onEnableBluetooth: () -> Unit,
     onMakeDiscoverable: () -> Unit,
     onRetryRegistration: () -> Unit,
+    onCancelConnecting: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
     onRequestDisconnectConfirm: () -> Unit
 ) {
+    fun actionFor(recoveryAction: ErrorRecoveryAction): () -> Unit = when (recoveryAction) {
+        ErrorRecoveryAction.GRANT_PERMISSIONS -> onRequestPermissions
+        ErrorRecoveryAction.ENABLE_BLUETOOTH -> onEnableBluetooth
+        ErrorRecoveryAction.RETRY_HID_REGISTRATION -> onRetryRegistration
+        ErrorRecoveryAction.MAKE_DISCOVERABLE -> onMakeDiscoverable
+        ErrorRecoveryAction.OPEN_BLUETOOTH_SETTINGS -> onOpenBluetoothSettings
+    }
+
+    fun labelFor(recoveryAction: ErrorRecoveryAction): String = when (recoveryAction) {
+        ErrorRecoveryAction.GRANT_PERMISSIONS -> "Grant Permissions"
+        ErrorRecoveryAction.ENABLE_BLUETOOTH -> "Turn On Bluetooth"
+        ErrorRecoveryAction.RETRY_HID_REGISTRATION -> "Retry HID Setup"
+        ErrorRecoveryAction.MAKE_DISCOVERABLE -> "Make Phone Discoverable"
+        ErrorRecoveryAction.OPEN_BLUETOOTH_SETTINGS -> "Open Bluetooth Settings"
+    }
+
     when (hidStatus) {
         is HidStatus.BluetoothUnsupported -> {
             ErrorRecoveryCard(
@@ -360,23 +399,13 @@ private fun StatusAndActionsSection(
             )
         }
         is HidStatus.Error -> {
-            val action = when (hidStatus.recoveryAction) {
-                ErrorRecoveryAction.GRANT_PERMISSIONS -> onRequestPermissions
-                ErrorRecoveryAction.ENABLE_BLUETOOTH -> onEnableBluetooth
-                ErrorRecoveryAction.RETRY_HID_REGISTRATION -> onRetryRegistration
-                ErrorRecoveryAction.MAKE_DISCOVERABLE -> onMakeDiscoverable
-            }
-            val label = when (hidStatus.recoveryAction) {
-                ErrorRecoveryAction.GRANT_PERMISSIONS -> "Grant Permissions"
-                ErrorRecoveryAction.ENABLE_BLUETOOTH -> "Turn On Bluetooth"
-                ErrorRecoveryAction.RETRY_HID_REGISTRATION -> "Retry HID Setup"
-                ErrorRecoveryAction.MAKE_DISCOVERABLE -> "Make Phone Discoverable"
-            }
             ErrorRecoveryCard(
                 title = hidStatus.title,
                 explanation = hidStatus.message,
-                ctaLabel = label,
-                onRetry = action
+                ctaLabel = labelFor(hidStatus.recoveryAction),
+                onRetry = actionFor(hidStatus.recoveryAction),
+                secondaryCtaLabel = hidStatus.secondaryAction?.let(::labelFor),
+                onSecondaryAction = hidStatus.secondaryAction?.let(::actionFor)
             )
         }
         is HidStatus.Loading -> {
@@ -458,16 +487,34 @@ private fun StatusAndActionsSection(
                     .background(CloudPadTokens.WarningBg)
                     .border(1.dp, CloudPadTokens.WarningBorder, RoundedCornerShape(CloudPadTokens.RadiusDefault))
                     .padding(CloudPadTokens.Space16),
-                verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space8)
+                verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space12)
             ) {
                 Text(
                     text = "Connecting to ${hidStatus.host.name}",
                     style = CloudPadTokens.TypeTitle.copy(color = CloudPadTokens.WarningText)
                 )
                 Text(
-                    text = "Confirm the pairing prompt on your host device if asked.",
+                    text = if (hidStatus.host.isBonded) {
+                        "Opening Bluetooth HID channel. Accept any prompt on ${hidStatus.host.name}."
+                    } else {
+                        "Confirm pairing passkey on BOTH this phone and ${hidStatus.host.name}."
+                    },
                     style = CloudPadTokens.TypeBody.copy(color = CloudPadTokens.WarningText)
                 )
+                OutlinedButton(
+                    onClick = onCancelConnecting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = CloudPadTokens.MinTapTarget),
+                    shape = RoundedCornerShape(CloudPadTokens.RadiusDefault),
+                    border = BorderStroke(1.dp, CloudPadTokens.WarningBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CloudPadTokens.WarningText)
+                ) {
+                    Text(
+                        text = "Cancel Connection",
+                        style = CloudPadTokens.TypeLabel.copy(color = CloudPadTokens.WarningText)
+                    )
+                }
             }
         }
         is HidStatus.Connected -> {
@@ -701,40 +748,87 @@ private fun LaunchAndPreviewCard(
 private fun HostsListSection(
     hidStatus: HidStatus,
     bondedHosts: List<BondedHost>,
+    discoveredHosts: List<BondedHost>,
+    isScanningHosts: Boolean,
     accent: Color,
+    onStartHostScan: () -> Unit,
+    onStopHostScan: () -> Unit,
+    onPairHost: (BondedHost) -> Unit,
     onConnectHost: (BondedHost) -> Unit,
     onRequestDisconnectConfirm: () -> Unit,
     onMakeDiscoverable: () -> Unit,
     onHideHost: (BondedHost) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space8)) {
-        Text(text = "Paired Gaming Hosts", style = CloudPadTokens.TypeTitle)
+    val canOperateBt = hidStatus is HidStatus.Ready ||
+        hidStatus is HidStatus.Connected ||
+        (hidStatus is HidStatus.Error &&
+            (hidStatus.recoveryAction == ErrorRecoveryAction.MAKE_DISCOVERABLE ||
+                hidStatus.recoveryAction == ErrorRecoveryAction.OPEN_BLUETOOTH_SETTINGS))
+
+    Column(verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space12)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(text = "Paired Gaming Hosts", style = CloudPadTokens.TypeTitle)
+            TactileActionChip(
+                label = if (isScanningHosts) "Stop Scan" else "Scan Nearby",
+                icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                selected = isScanningHosts,
+                enabled = canOperateBt && hidStatus !is HidStatus.Connecting,
+                accentColor = accent,
+                onClick = { if (isScanningHosts) onStopHostScan() else onStartHostScan() }
+            )
+        }
 
         when {
             hidStatus is HidStatus.Loading -> {
                 SkeletonHostRows(rowCount = 3)
             }
             bondedHosts.isEmpty() -> {
-                val actionEnabled = hidStatus is HidStatus.Ready || hidStatus is HidStatus.Connected
                 EmptyHostsCard(
-                    ctaLabel = "Make Phone Discoverable",
+                    ctaLabel = if (isScanningHosts) "Scanning Nearby..." else "Make Phone Discoverable",
                     onAction = onMakeDiscoverable,
-                    actionEnabled = actionEnabled
+                    actionEnabled = canOperateBt && !isScanningHosts
                 )
             }
             else -> {
-                val canConnect = hidStatus is HidStatus.Ready ||
-                    hidStatus is HidStatus.Connected ||
-                    (hidStatus is HidStatus.Error && hidStatus.recoveryAction == ErrorRecoveryAction.MAKE_DISCOVERABLE)
+                val canConnect = canOperateBt
                 Column(verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space8)) {
                     bondedHosts.forEach { host ->
                         HostDeviceRow(
                             host = host,
                             accent = accent,
                             connectEnabled = canConnect && hidStatus !is HidStatus.Connecting,
+                            actionLabel = "Connect",
                             onConnect = { onConnectHost(host) },
                             onDisconnect = onRequestDisconnectConfirm,
                             onHide = { onHideHost(host) }
+                        )
+                    }
+                }
+            }
+        }
+
+        if (isScanningHosts || discoveredHosts.isNotEmpty()) {
+            Text(
+                text = if (isScanningHosts) "Nearby Devices (Scanning...)" else "Nearby Devices",
+                style = CloudPadTokens.TypeLabel.copy(color = CloudPadTokens.TextSecondary)
+            )
+            if (isScanningHosts && discoveredHosts.isEmpty()) {
+                SkeletonHostRows(rowCount = 2)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(CloudPadTokens.Space8)) {
+                    discoveredHosts.forEach { host ->
+                        HostDeviceRow(
+                            host = host,
+                            accent = accent,
+                            connectEnabled = canOperateBt && hidStatus !is HidStatus.Connecting,
+                            actionLabel = "Pair",
+                            onConnect = { onPairHost(host) },
+                            onDisconnect = onRequestDisconnectConfirm,
+                            onHide = null
                         )
                     }
                 }
@@ -748,9 +842,10 @@ private fun HostDeviceRow(
     host: BondedHost,
     accent: Color,
     connectEnabled: Boolean,
+    actionLabel: String = "Connect",
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
-    onHide: () -> Unit
+    onHide: (() -> Unit)?
 ) {
     val icon = when (host.kind) {
         HostDeviceKind.COMPUTER -> Icons.Rounded.Computer
@@ -816,23 +911,25 @@ private fun HostDeviceRow(
                     )
                 ) {
                     Text(
-                        text = "Connect",
+                        text = actionLabel,
                         style = CloudPadTokens.TypeLabel.copy(
                             color = if (connectEnabled) CloudPadTokens.TextPrimary else CloudPadTokens.TextDisabled
                         )
                     )
                 }
-                Spacer(modifier = Modifier.width(CloudPadTokens.Space4))
-                IconButton(
-                    onClick = onHide,
-                    modifier = Modifier.size(CloudPadTokens.MinTapTarget)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Hide host ${host.name}",
-                        tint = CloudPadTokens.TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (onHide != null) {
+                    Spacer(modifier = Modifier.width(CloudPadTokens.Space4))
+                    IconButton(
+                        onClick = onHide,
+                        modifier = Modifier.size(CloudPadTokens.MinTapTarget)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Hide host ${host.name}",
+                            tint = CloudPadTokens.TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
