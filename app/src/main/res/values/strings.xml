@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CloudPad</string>
+    <string name="hid_channel_name">Bluetooth Controller Session</string>
+    <string name="hid_channel_desc">Keeps your phone connected as a wireless Bluetooth game controller.</string>
+</resources>

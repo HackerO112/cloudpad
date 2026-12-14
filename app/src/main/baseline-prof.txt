@@ -1,0 +1,11 @@
+# ART Baseline Profile rules for CloudPad (AOT warm-up for Cortex-A55 / Android 16)
+HSPLcom/cloudpad/controller/MainActivity;->**(**)**
+HSPLcom/cloudpad/controller/viewmodel/ControllerViewModel;->**(**)**
+HSPLcom/cloudpad/controller/data/PreferencesRepository;->**(**)**
+HSPLcom/cloudpad/controller/hid/BluetoothHidManager;->**(**)**
+HSPLcom/cloudpad/controller/hid/GamepadReportEncoder;->**(**)**
+HSPLcom/cloudpad/controller/hid/HidForegroundService;->**(**)**
+HSPLcom/cloudpad/controller/ui/screens/HubScreenKt;->**(**)**
+HSPLcom/cloudpad/controller/ui/screens/FullControllerScreenKt;->**(**)**
+HSPLcom/cloudpad/controller/ui/components/ControllerComponentsKt;->**(**)**
+HSPLcom/cloudpad/controller/ui/theme/**;->**(**)**
